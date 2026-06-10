@@ -1,0 +1,883 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Sistem Prediksi Harga Bitcoin (LSTM) | Crypto Academy UI</title>
+
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+
+  <script src="https://cdn.jsdelivr.net/npm/apexcharts"></script>
+  <script src="https://cdn.jsdelivr.net/npm/lightweight-charts@3.7.0/dist/lightweight-charts.standalone.production.js"></script>
+
+  <style>
+    :root{
+      --bg0:#060914;
+      --bg1:#070b18;
+      --card: rgba(255,255,255,.06);
+      --card2: rgba(255,255,255,.085);
+      --stroke: rgba(255,255,255,.12);
+      --text: rgba(255,255,255,.88);
+      --muted: rgba(255,255,255,.62);
+      --muted2: rgba(255,255,255,.48);
+
+      --neonA:#57d6ff;
+      --neonB:#b36bff;
+      --neonC:#2dffb3;
+      --danger:#ff4d6d;
+      --warn:#ffcc66;
+
+      --mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
+      --sans: "Inter", system-ui, -apple-system, Segoe UI, Roboto, Arial, sans-serif;
+
+      --radius: 18px;
+    }
+
+    * { box-sizing: border-box; }
+    html, body { height: 100%; }
+    body{
+      margin:0;
+      font-family: var(--sans);
+      color: var(--text);
+      background:
+        radial-gradient(1200px 600px at 15% 10%, rgba(87,214,255,.18), transparent 55%),
+        radial-gradient(900px 500px at 85% 20%, rgba(179,107,255,.16), transparent 55%),
+        radial-gradient(900px 500px at 65% 90%, rgba(45,255,179,.10), transparent 60%),
+        linear-gradient(180deg, var(--bg0), var(--bg1) 60%, #050712);
+      overflow-x: hidden;
+    }
+
+    .grid-overlay{
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      opacity: .35;
+      background-image:
+        linear-gradient(to right, rgba(255,255,255,.05) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(255,255,255,.05) 1px, transparent 1px);
+      background-size: 44px 44px;
+      mask-image: radial-gradient(circle at 30% 10%, black 0%, transparent 62%);
+      z-index: 0;
+    }
+
+    .app{
+      position: relative;
+      z-index: 1;
+      max-width: 1240px;
+      margin: 0 auto;
+      padding: 26px 18px 60px;
+    }
+
+    header{
+      display:flex;
+      align-items:center;
+      justify-content: space-between;
+      gap: 14px;
+      padding: 14px 16px;
+      border: 1px solid var(--stroke);
+      border-radius: var(--radius);
+      background: linear-gradient(135deg, rgba(255,255,255,.07), rgba(255,255,255,.03));
+      backdrop-filter: blur(10px);
+      box-shadow: 0 0 0 1px rgba(87,214,255,.05), 0 30px 60px rgba(0,0,0,.35);
+    }
+
+    .brand{
+      display:flex;
+      align-items:center;
+      gap: 12px;
+      min-width: 240px;
+    }
+
+    .logo{
+      width: 44px;
+      height: 44px;
+      border-radius: 14px;
+      background:
+        radial-gradient(circle at 30% 30%, rgba(87,214,255,.9), rgba(87,214,255,.0) 55%),
+        radial-gradient(circle at 70% 70%, rgba(179,107,255,.9), rgba(179,107,255,.0) 55%),
+        rgba(255,255,255,.07);
+      border: 1px solid rgba(255,255,255,.12);
+      position: relative;
+      overflow: hidden;
+    }
+    .logo:after{
+      content:"";
+      position:absolute;
+      inset:-40%;
+      background: conic-gradient(from 180deg, transparent, rgba(87,214,255,.35), transparent, rgba(179,107,255,.28), transparent);
+      animation: spin 6s linear infinite;
+      opacity: .9;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    .brand h1{
+      font-size: 14px;
+      margin:0;
+      line-height: 1.1;
+      letter-spacing: .2px;
+      font-weight: 700;
+    }
+    .brand p{
+      margin: 3px 0 0;
+      font-size: 12px;
+      color: var(--muted);
+    }
+
+    .header-actions{
+      display:flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      justify-content:flex-end;
+    }
+
+    .pill{
+      display:flex;
+      align-items:center;
+      gap: 8px;
+      padding: 10px 12px;
+      border-radius: 999px;
+      border: 1px solid var(--stroke);
+      background: rgba(255,255,255,.04);
+      color: var(--muted);
+      font-size: 12px;
+      backdrop-filter: blur(10px);
+      user-select: none;
+      white-space: nowrap;
+    }
+    .pill.status-ok {
+      border-color: rgba(45,255,179,.35);
+      background: rgba(45,255,179,.08);
+      color: #d5ffe0;
+    }
+    .pill.status-fail {
+      border-color: rgba(255,77,109,.35);
+      background: rgba(255,77,109,.08);
+      color: #ffb3c1;
+    }
+    .pill.status-pending {
+      border-color: rgba(255,255,255,.12);
+      background: rgba(255,255,255,.04);
+      color: var(--muted);
+    }
+    .dot{
+      width: 10px;
+      height: 10px;
+      border-radius: 999px;
+      background: var(--neonC);
+      box-shadow: 0 0 0 3px rgba(45,255,179,.15), 0 0 22px rgba(45,255,179,.45);
+    }
+
+    .grid{
+      margin-top: 16px;
+      display:grid;
+      grid-template-columns: 1.3fr .7fr;
+      gap: 16px;
+    }
+    @media (max-width: 980px){
+      .grid { grid-template-columns: 1fr; }
+    }
+
+    .card{
+      border: 1px solid var(--stroke);
+      border-radius: var(--radius);
+      background: linear-gradient(180deg, rgba(255,255,255,.07), rgba(255,255,255,.03));
+      box-shadow: 0 20px 60px rgba(0,0,0,.35);
+      overflow: hidden;
+      margin-bottom: 16px;
+    }
+
+    .card-head{
+      display:flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 14px;
+      padding: 14px 16px;
+      border-bottom: 1px solid rgba(255,255,255,.10);
+      background: rgba(0,0,0,.12);
+    }
+
+    .title{
+      margin:0;
+      font-size: 13px;
+      letter-spacing: .25px;
+      font-weight: 700;
+    }
+    .subtitle{
+      margin: 6px 0 0;
+      font-size: 12px;
+      color: var(--muted);
+      line-height: 1.35;
+    }
+
+    .badge{
+      font-family: var(--mono);
+      font-size: 11px;
+      padding: 8px 10px;
+      border-radius: 999px;
+      border: 1px solid rgba(255,255,255,.14);
+      background: rgba(255,255,255,.04);
+      color: rgba(255,255,255,.8);
+      white-space: nowrap;
+    }
+
+    .card-body{ padding: 14px 16px 16px; }
+
+    .kpis{
+      display:grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 12px;
+    }
+    @media (max-width: 980px){
+      .kpis { grid-template-columns: repeat(2, 1fr); }
+    }
+    .kpi{
+      padding: 12px 12px;
+      border-radius: 16px;
+      border: 1px solid rgba(255,255,255,.12);
+      background: rgba(255,255,255,.04);
+    }
+    .kpi .label{
+      font-size: 11px;
+      color: var(--muted2);
+      display:flex;
+      align-items:center;
+      gap:8px;
+    }
+    .kpi .value{
+      margin-top: 8px;
+      font-family: var(--mono);
+      font-weight: 600;
+      font-size: 16px;
+      letter-spacing: .2px;
+    }
+    .spark{
+      width: 10px; height: 10px; border-radius: 3px;
+      background: linear-gradient(135deg, var(--neonA), var(--neonB));
+      box-shadow: 0 0 20px rgba(87,214,255,.25);
+    }
+
+    .table-wrap{
+      margin-top: 14px;
+      border: 1px solid rgba(255,255,255,.12);
+      border-radius: 16px;
+      overflow-x: auto;
+      max-height: 260px;
+      overflow-y: auto;
+    }
+    table{
+      width:100%;
+      border-collapse: collapse;
+      font-size: 12px;
+    }
+    thead{
+      background: rgba(255,255,255,.06);
+    }
+    th, td{
+      padding: 10px 10px;
+      border-bottom: 1px solid rgba(255,255,255,.08);
+      text-align: right;
+      font-family: var(--mono);
+      white-space: nowrap;
+    }
+    th:first-child, td:first-child{
+      text-align: left;
+      font-family: var(--sans);
+    }
+    tbody tr:hover{ background: rgba(87,214,255,.06); }
+
+    .muted-note{
+      margin-top: 10px;
+      color: var(--muted2);
+      font-size: 12px;
+      line-height: 1.4;
+    }
+
+    .chart{
+      height: 340px;
+      border: 1px solid rgba(255,255,255,.12);
+      border-radius: 16px;
+      background: rgba(0,0,0,.16);
+      overflow: hidden;
+    }
+    .chart.small{ height: 260px; }
+
+    .side-stack{
+      display:flex;
+      flex-direction: column;
+    }
+
+    .news-list{
+      display:flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .news-item{
+      padding: 12px 12px;
+      border-radius: 16px;
+      border: 1px solid rgba(255,255,255,.12);
+      background: rgba(255,255,255,.04);
+    }
+    .news-item h4{
+      margin:0;
+      font-size: 12px;
+      letter-spacing: .2px;
+    }
+    .news-item p{
+      margin: 6px 0 0;
+      font-size: 12px;
+      color: var(--muted);
+      line-height: 1.35;
+    }
+    .tag{
+      display:inline-block;
+      margin-top: 10px;
+      font-family: var(--mono);
+      font-size: 10px;
+      padding: 6px 8px;
+      border-radius: 999px;
+      border: 1px solid rgba(255,255,255,.14);
+      color: rgba(255,255,255,.75);
+      background: rgba(255,255,255,.03);
+    }
+
+    footer{
+      margin-top: 18px;
+      color: var(--muted2);
+      font-size: 12px;
+      text-align:center;
+    }
+
+    .divider{
+      height: 1px;
+      background: rgba(255,255,255,.10);
+      margin: 12px 0;
+    }
+
+    .table-wrap::-webkit-scrollbar {
+      width: 6px;  
+      height: 6px; 
+    }
+    .table-wrap::-webkit-scrollbar-track {
+      background: rgba(255, 255, 255, 0.01); 
+      border-radius: 10px;
+    }
+    .table-wrap::-webkit-scrollbar-thumb {
+      background: linear-gradient(180deg, rgba(87,214,255,0.3), rgba(179,107,255,0.3)); 
+      border-radius: 10px;
+    }
+    .table-wrap::-webkit-scrollbar-thumb:hover {
+      background: rgba(45,255,179,0.6); 
+    }
+    .table-wrap {
+      scrollbar-width: thin;
+      scrollbar-color: rgba(179,107,255,0.3) rgba(255, 255, 255, 0.01);
+    }
+
+    /* Futuristic command center styles */
+    .command-center { position: relative; z-index: 1; max-width: 1380px; margin: 0 auto; padding: 34px 32px 60px; }
+    .command-shell { position: relative; background: rgba(8,12,23,.90); border: 1px solid rgba(255,255,255,.08); border-radius: 32px; overflow: hidden; box-shadow: 0 40px 120px rgba(0,0,0,.45); }
+    .command-shell::before { content: ''; position: absolute; inset: 0; background: radial-gradient(circle at 20% 30%, rgba(87,214,255,.1), transparent 18%), radial-gradient(circle at 75% 20%, rgba(179,107,255,.08), transparent 16%), linear-gradient(120deg, rgba(255,255,255,.03), transparent 40%); pointer-events: none; }
+    .top-bar { position: relative; z-index: 1; display:flex; align-items:center; justify-content: space-between; gap: 18px; padding: 28px 36px 24px; border-bottom: 1px solid rgba(255,255,255,.08); }
+    .top-brand { display: flex; align-items: center; gap: 16px; }
+    .brand-mark { width: 60px; height: 60px; border-radius: 18px; background: linear-gradient(135deg, rgba(87,214,255,.95), rgba(45,255,179,.35)); display: grid; place-items: center; color: #02060b; font-family: var(--mono); font-size: 18px; font-weight: 800; box-shadow: 0 0 30px rgba(87,214,255,.25); }
+    .brand-info h1 { margin:0; font-size: 24px; letter-spacing: .8px; line-height: 1.15; }
+    .brand-info p { margin: 8px 0 0; color: var(--muted); font-size: 13px; max-width: 420px; line-height: 1.65; }
+    .top-actions { display:flex; flex-wrap: wrap; gap: 12px; }
+    .top-pill { padding: 10px 14px; border-radius: 999px; border: 1px solid rgba(255,255,255,.08); background: rgba(255,255,255,.03); color: var(--muted); font-size: 12px; letter-spacing: .3px; display:inline-flex; align-items:center; gap:8px; }
+    .hub-grid { display:grid; grid-template-columns: 1.05fr 1.5fr 0.95fr; gap: 18px; padding: 32px 36px 36px; }
+    @media (max-width: 1180px) { .hub-grid { grid-template-columns: 1fr; } }
+    .panel { position: relative; border-radius: 28px; background: rgba(255,255,255,.03); border: 1px solid rgba(255,255,255,.08); backdrop-filter: blur(18px); box-shadow: inset 0 0 0 1px rgba(255,255,255,.03), 0 24px 48px rgba(0,0,0,.24); padding: 26px; overflow: hidden; }
+    .panel h2 { margin: 0 0 14px; font-size: 18px; letter-spacing: .4px; }
+    .panel p { margin: 0; color: var(--muted); font-size: 13px; line-height: 1.7; }
+    .metric-grid { display:grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 14px; margin-top: 18px; }
+    .metric-card { display:grid; gap: 6px; padding: 16px 18px; border-radius: 20px; background: rgba(255,255,255,.03); border: 1px solid rgba(255,255,255,.08); }
+    .metric-card .label { color: var(--muted2); font-size: 12px; letter-spacing: .3px; }
+    .metric-card .value { font-family: var(--mono); font-size: 19px; font-weight: 700; color: #fff; }
+    .holo-shell { position: relative; background: rgba(4,8,18,.88); border: 1px solid rgba(255,255,255,.08); border-radius: 32px; min-height: 660px; padding: 28px; display: flex; flex-direction: column; justify-content: space-between; overflow: hidden; }
+    .holo-shell::before { content: ''; position: absolute; inset: 0; background: radial-gradient(circle at 50% 15%, rgba(87,214,255,.12), transparent 16%), radial-gradient(circle at 20% 85%, rgba(179,107,255,.08), transparent 14%); pointer-events: none; }
+    .holo-title { position: relative; z-index:1; display:flex; justify-content: space-between; align-items:flex-start; gap: 14px; margin-bottom: 22px; }
+    .holo-title h3 { margin: 0; font-size: 22px; letter-spacing: .4px; }
+    .holo-title small { color: var(--muted2); font-size: 13px; line-height: 1.7; }
+    .holo-network { position: relative; z-index: 1; display: grid; grid-template-columns: 1fr 1fr; gap: 20px; align-items: center; justify-items: center; min-height: 380px; }
+    .node { position: relative; width: 170px; min-height: 150px; border-radius: 24px; padding: 20px; display:grid; place-items:center; text-align:center; color:#fff; border:1px solid rgba(255,255,255,.08); background: rgba(255,255,255,.04); box-shadow: 0 30px 70px rgba(0,0,0,.2); overflow:hidden; }
+    .node::after { content: ''; position: absolute; inset: 0; background: linear-gradient(180deg, rgba(255,255,255,.08), transparent 60%); pointer-events:none; }
+    .node strong { font-size: 28px; line-height: 1; font-family: var(--mono); margin-bottom: 8px; }
+    .node span { font-size: 12px; color: var(--muted2); text-transform: uppercase; letter-spacing: .35px; }
+    .node.tp { border-color: rgba(45,255,179,.35); background: rgba(45,255,179,.13); }
+    .node.tn { border-color: rgba(87,214,255,.35); background: rgba(87,214,255,.13); }
+    .node.fp { border-color: rgba(255,77,109,.35); background: rgba(255,77,109,.13); }
+    .node.fn { border-color: rgba(255,159,66,.35); background: rgba(255,159,66,.13); }
+    .path { position: absolute; height: 22px; display:flex; align-items:center; justify-content:center; border-radius: 999px; overflow:hidden; z-index: 1; }
+    .path::before { content: ''; position: absolute; inset: 0; opacity: .25; filter: blur(3px); }
+    .path .flux { position: absolute; left: -100%; width: 220%; height: 100%; background: linear-gradient(90deg, transparent, rgba(255,255,255,.7), transparent); animation: flow 2.6s linear infinite; }
+    .path.inactive .flux { animation-play-state: paused; opacity:.1; }
+    .path.tp { top: calc(50% - 8px); left: 8%; width: 72%; transform: translateY(-50%); }
+    .path.tp::before { background: rgba(45,255,179,.22); }
+    .path.tp .flux { background: linear-gradient(90deg, transparent, rgba(45,255,179,.8), transparent); }
+    .path.tn { top: calc(60% - 8px); right: 8%; width: 72%; transform: translateY(-50%); }
+    .path.tn::before { background: rgba(87,214,255,.22); }
+    .path.tn .flux { background: linear-gradient(90deg, transparent, rgba(87,214,255,.8), transparent); }
+    .path.fp { bottom: 20%; left: 16%; width: 42%; transform: rotate(18deg); }
+    .path.fp::before { background: rgba(255,77,109,.22); }
+    .path.fp .flux { background: linear-gradient(90deg, transparent, rgba(255,77,109,.9), transparent); }
+    .path.fn { bottom: 25%; right: 16%; width: 42%; transform: rotate(-18deg); }
+    .path.fn::before { background: rgba(255,159,66,.22); }
+    .path.fn .flux { background: linear-gradient(90deg, transparent, rgba(255,159,66,.9), transparent); }
+    .holo-status { display:grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; margin-top: 26px; }
+    .status-chip { padding: 16px 18px; border-radius: 20px; border:1px solid rgba(255,255,255,.08); background: rgba(255,255,255,.03); display:grid; gap: 8px; }
+    .status-chip .label { color: var(--muted2); font-size: 12px; letter-spacing: .3px; }
+    .status-chip .value { font-family: var(--mono); font-size: 18px; font-weight: 700; color: #fff; }
+    .analysis-grid { display:grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 16px; margin-top: 22px; }
+    .indicator { position: relative; padding: 16px 18px; border-radius: 22px; border:1px solid rgba(255,255,255,.08); background: rgba(255,255,255,.03); overflow:hidden; }
+    .indicator::after { content: ''; position:absolute; right:-20px; top:-20px; width: 80px; height: 80px; border-radius: 50%; background: rgba(87,214,255,.12); filter: blur(14px); z-index:0; }
+    .indicator .label { position: relative; z-index:1; color: var(--muted2); font-size: 12px; letter-spacing:.3px; margin-bottom: 8px; }
+    .indicator .value { position: relative; z-index:1; font-family: var(--mono); font-size: 22px; font-weight: 700; color: #fff; }
+    .indicator.low { border-color: rgba(255,159,66,.35); background: rgba(255,159,66,.08); }
+    .indicator.high { border-color: rgba(45,255,179,.35); background: rgba(45,255,179,.08); }
+    .indicator.mid { border-color: rgba(87,214,255,.35); background: rgba(87,214,255,.08); }
+    .footer-line { display:flex; align-items:center; justify-content:space-between; gap:12px; margin-top: 28px; padding-top: 26px; border-top: 1px solid rgba(255,255,255,.08); color: var(--muted2); font-size: 13px; }
+    @media (max-width: 900px) { .hub-grid { grid-template-columns: 1fr; } .holo-network { grid-template-columns: 1fr; } .path.tp, .path.tn, .path.fp, .path.fn { position: relative; top:auto; right:auto; left:auto; width:100%; transform:none; } }
+  </style>
+</head>
+
+<body>
+  <div class="grid-overlay"></div>
+
+  <div class="app">
+    <header>
+      <div class="brand">
+        <div class="logo" aria-hidden="true"></div>
+        <div>
+          <h1>Sistem Prediksi Harga Bitcoin (LSTM)</h1>
+          <p>Futuristic Crypto Academy Dashboard — Core Engine Ready</p>
+        </div>
+      </div>
+
+      <div class="header-actions">
+        <div class="pill"><span class="dot"></span> Model: LSTM Shared Multi-Output</div>
+        <div class="pill">Pair: <b style="color:rgba(255,255,255,.9); margin-left:6px;">BTC-USD</b></div>
+        <div class="pill">Timezone: <span style="margin-left:6px;">Asia/Pontianak</span></div>
+        <div class="pill status-pending" id="liveStatusPill">Live: <span id="live-clock" style="margin-left:6px; color: rgba(255,255,255,.85);">--:--:--</span> <span id="liveSource" style="margin-left:8px; font-size:11px; color:var(--muted);">(source)</span></div>
+      </div>
+    </header>
+
+    <div class="grid">
+      <div class="side-stack">
+        <section class="card">
+          <div class="card-head">
+            <div>
+              <p class="title">Ringkasan Model dan Data</p>
+              <p class="subtitle">Metrik performa model hasil evaluasi real-time dari engine backend Python.</p>
+            </div>
+            <div class="badge">LIVE DATA</div>
+          </div>
+          <div class="card-body">
+            <div class="kpis">
+              <div class="kpi">
+                <div class="label"><span class="spark"></span> Sinyal Arah</div>
+                <div class="value" id="sinyal-arah" style="color: var(--neonC);">Loading...</div>
+              </div>
+              <div class="kpi">
+                <div class="label"><span class="spark"></span> Confidence</div>
+                <div class="value" id="confidence" style="color: var(--neonC);">Loading...</div>
+              </div>
+              <div class="kpi">
+                <div class="label"><span class="spark"></span> Akurasi Arah</div>
+                <div class="value" id="akurasi-arah" style="color: var(--danger);">Loading...</div>
+              </div>
+              <div class="kpi">
+                <div class="label"><span class="spark"></span> Trade Count</div>
+                <div class="value" id="kpiTradeCount">Loading...</div>
+              </div>
+              <div class="kpi">
+                <div class="label"><span class="spark"></span> Harga Saat Ini</div>
+                <div class="value" id="harga-saat-ini">Loading...</div>
+              </div>
+              <div class="kpi">
+                <div class="label"><span class="spark"></span> Prediksi Harga Target</div>
+                <div class="value" id="prediksi-harga">Loading...</div>
+              </div>
+              <div class="kpi">
+                <div class="label"><span class="spark"></span> Selisih Target</div>
+                <div class="value" id="selisih-target">Loading...</div>
+              </div>
+              <div class="kpi">
+                <div class="label"><span class="spark"></span> Precision</div>
+                <div class="value" id="kpiPrecision">Loading...</div>
+              </div>
+              <div class="kpi">
+                <div class="label"><span class="spark"></span> Recall</div>
+                <div class="value" id="kpiRecall">Loading...</div>
+              </div>
+              <div class="kpi">
+                <div class="label"><span class="spark"></span> MAE Regresi</div>
+                <div class="value" id="kpiMAE">Loading...</div>
+              </div>
+              <div class="kpi">
+                <div class="label"><span class="spark"></span> RMSE Regresi</div>
+                <div class="value" id="kpiRMSE">Loading...</div>
+              </div>
+            </div>
+            <div class="muted-note">
+              Output sekarang fokus pada arah harga kuat dengan confidence. Fitur teknikal utama: <code style="font-family:var(--mono); color:rgba(255,255,255,.8)">Close, Volume, LogReturn, MA, RSI, EMA14, MACD, WR, ATR</code>.
+            </div>
+            <div class="table-wrap" style="margin-top: 16px;">
+              <table>
+                <thead>
+                  <tr>
+                    <th colspan="3">Confusion Matrix</th>
+                  </tr>
+                </thead>
+                <tbody id="confusionMatrixBody">
+                  <tr><td colspan="3" style="text-align:center; color: var(--muted);">Loading confusion matrix...</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <section class="card">
+          <div class="card-head">
+            <div>
+              <p class="title">Candlestick Chart (TradingView)</p>
+              <p class="subtitle">Pergerakan OHLC aktual kripto yang dirender secara real-time.</p>
+            </div>
+            <div class="badge">LIGHTWEIGHT CHARTS</div>
+          </div>
+          <div class="card-body">
+            <div id="candleChart" class="chart"></div>
+          </div>
+        </section>
+
+        <section class="card">
+          <div class="card-head">
+            <div>
+              <p class="title">Sample Data Historis</p>
+              <p class="subtitle">Sampel data runtun waktu beserta kalkulasi rekayasa fitur teknikal bawaan.</p>
+            </div>
+            <div class="badge">PREVIEW DATA</div>
+          </div>
+          <div class="card-body">
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Tanggal</th>
+                    <th>Open</th>
+                    <th>High</th>
+                    <th>Low</th>
+                    <th>Close</th>
+                    <th>Volume</th>
+                    <th>MA(14)</th>
+                    <th>RSI(14)</th>
+                  </tr>
+                </thead>
+                <tbody id="dataBody">
+                  <tr><td colspan="8" style="text-align: center; color: var(--muted);">Sedang menyinkronkan data dari pipeline LSTM backend...</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- Training loss chart removed/hidden as requested -->
+
+        <section class="card">
+          <div class="card-head">
+            <div>
+              <p class="title">Perbandingan Grafik Garis: Prediksi vs Aktual</p>
+              <p class="subtitle">Visualisasi performa kedekatan hasil estimasi model LSTM terhadap target pasar asli (Reconstructed USD).</p>
+            </div>
+            <div class="badge">APEXCHARTS</div>
+          </div>
+          <div class="card-body">
+            <div id="predActualChart" class="chart"></div>
+          </div>
+        </section>
+      </div>
+
+      <aside class="side-stack">
+        <section class="card">
+          <div class="card-head">
+            <div>
+              <p class="title">Global Crypto News</p>
+              <p class="subtitle">Berita finansial dan sentimen fundamental ekosistem blockchain global.</p>
+            </div>
+            <div class="badge">MARKET NEWS</div>
+          </div>
+          <div class="card-body">
+            <div class="news-list">
+              <div class="news-item">
+                <h4>Pasar global bereaksi terhadap data inflasi terbaru</h4>
+                <p>Volume perdagangan Bitcoin mengalami lonjakan volatilitas tinggi menjelang penutulan kuartal.</p>
+                <span class="tag">WORLD</span>
+              </div>
+              <div class="news-item">
+                <h4>Adopsi institusional kripto meningkat di beberapa negara</h4>
+                <p>Kecepatan transaksi L2 network dan efisiensi gas fee mendorong adopsi korporasi skala besar.</p>
+                <span class="tag">CRYPTO</span>
+              </div>
+              <div class="news-item">
+                <h4>Regulasi aset digital, pembahasan terbaru dari berbagai wilayah</h4>
+                <p>Beberapa otoritas keuangan mulai menyusun regulasi standarisasi audit ketat untuk exchange lokal.</p>
+                <span class="tag">POLICY</span>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <section class="card">
+          <div class="card-head">
+            <div>
+              <p class="title">Panel Kontrol Lab</p>
+              <p class="subtitle">Informasi status lingkungan eksekusi pipeline kecerdasan buatan.</p>
+            </div>
+            <div class="badge">SYSTEM STATUS</div>
+          </div>
+          <div class="card-body">
+            <div class="kpi" style="margin-bottom:12px;">
+              <div class="label">Mode Arsitektur</div>
+              <div class="value" style="font-size:13px; color:rgba(255,255,255,.85)">RAM Cached Server Engine (8000)</div>
+            </div>
+            <div class="kpi">
+              <div class="label">Status Pipeline Core</div>
+              <div class="value" style="font-size:12px; font-family: var(--mono); color: var(--neonC);">
+                DATA ✓ PREP ✓ TRAIN ✓ EVAL ✓ PRED ✓
+              </div>
+            </div>
+          </div>
+        </section>
+      </aside>
+    </div>
+
+    <footer>
+      UI Futuristik Crypto Academy — Terhubung Aman ke Komputasi Native Python API Engine.
+    </footer>
+  </div>
+
+  <script>
+    document.addEventListener("DOMContentLoaded", function() {
+
+        const priceEl = document.getElementById('harga-saat-ini');
+
+        function formatUSD(n) {
+          if (!Number.isFinite(n)) return 'N/A';
+          return '$' + Number(n).toLocaleString('en-US', {minimumFractionDigits: 2, maximumFractionDigits: 2});
+        }
+
+        // Only initialize lossChart if the element exists (we removed/hid that card)
+        const lossEl = document.querySelector("#lossChart");
+        let lossChart = null;
+        if (lossEl) {
+          const lossOptions = {
+            chart: { height: 260, type: 'area', toolbar: { show: false }, background: 'transparent' },
+            colors: ['#b36bff', '#57d6ff'],
+            stroke: { curve: 'smooth', width: 2 },
+            series: [],
+            xaxis: { categories: [], labels: { style: { colors: '#9DB2D6' } } },
+            yaxis: { labels: { style: { colors: '#9DB2D6' } } },
+            theme: { mode: 'dark' },
+            grid: { borderColor: 'rgba(255,255,255,0.05)' }
+          };
+          lossChart = new ApexCharts(lossEl, lossOptions);
+          lossChart.render();
+        }
+
+        const predActualOptions = {
+          chart: { height: 340, type: 'line', toolbar: { show: false }, background: 'transparent' },
+          colors: ['#57d6ff', '#b36bff'],
+          series: [],
+          xaxis: { type: 'category', labels: { style: { colors: '#9DB2D6' } } },
+          yaxis: { labels: { style: { colors: '#9DB2D6' } } },
+          theme: { mode: 'dark' },
+          stroke: { width: [3, 3], curve: 'smooth', dashArray: [0, 5] },
+          grid: { borderColor: 'rgba(255,255,255,0.05)' }
+        };
+        const predActualChart = new ApexCharts(document.querySelector("#predActualChart"), predActualOptions);
+        predActualChart.render();
+
+        const chartElement = document.getElementById('candleChart');
+        let candlestickSeries = null;
+        let candleChart = null;
+        if (typeof LightweightCharts === 'undefined' || !LightweightCharts.createChart) {
+          chartElement.innerHTML = '<div style="color:var(--muted);padding:20px;text-align:center">Candle chart error.</div>';
+        } else {
+          candleChart = LightweightCharts.createChart(chartElement, {
+            width: chartElement.clientWidth,
+            height: 340,
+            layout: { backgroundColor: '#070a18', textColor: '#9DB2D6' },
+            grid: { vertLines: { color: 'rgba(255,255,255,0.03)' }, horzLines: { color: 'rgba(255,255,255,0.03)' } },
+            crosshair: { mode: LightweightCharts.CrosshairMode.Normal },
+          });
+          candlestickSeries = candleChart.addCandlestickSeries({
+            upColor: '#2dffb3', downColor: '#ff4d6d', borderDownColor: '#ff4d6d',
+            borderUpColor: '#2dffb3', wickDownColor: '#ff4d6d', wickUpColor: '#2dffb3',
+          });
+          
+          window.addEventListener('resize', () => {
+            candleChart.resize(chartElement.clientWidth, 340);
+          });
+        }
+
+        function renderDataToUI(data) {
+            if (!data || !data.metrics || !Array.isArray(data.historis)) return;
+
+            const signal = data.metrics?.signal ?? 'N/A';
+            const confidence = Number.isFinite(Number(data.metrics?.confidence)) ? Number(data.metrics.confidence) : null;
+            const accuracy = Number.isFinite(Number(data.metrics?.directional_accuracy)) ? Number(data.metrics.directional_accuracy) : null;
+            const currentClose = Number.isFinite(Number(data.metrics?.current_close)) ? Number(data.metrics.current_close) : null;
+            const priceTarget = Number.isFinite(Number(data.metrics?.price_target)) ? Number(data.metrics.price_target) : null;
+            const precision = Number.isFinite(Number(data.metrics?.precision)) ? Number(data.metrics.precision) : null;
+            const recall = Number.isFinite(Number(data.metrics?.recall)) ? Number(data.metrics.recall) : null;
+            const mae = Number.isFinite(Number(data.metrics?.regression_mae)) ? Number(data.metrics.regression_mae) : null;
+            const rmse = Number.isFinite(Number(data.metrics?.regression_rmse)) ? Number(data.metrics.regression_rmse) : null;
+            const tradeCount = Number.isFinite(Number(data.metrics?.trade_count)) ? Number(data.metrics.trade_count) : 'N/A';
+            const targetGap = Number.isFinite(Number(data.metrics?.target_gap)) ? Number(data.metrics.target_gap) : null;
+            const targetGapPct = Number.isFinite(Number(data.metrics?.target_gap_pct)) ? Number(data.metrics?.target_gap_pct) : null;
+            const priceSource = data.metrics?.price_source ?? null;
+
+            document.getElementById('sinyal-arah').innerText = signal;
+            document.getElementById('confidence').innerText = confidence !== null ? `${confidence.toFixed(2)}%` : 'N/A';
+            document.getElementById('akurasi-arah').innerText = accuracy !== null ? `${(accuracy * 100).toFixed(2)}%` : 'N/A';
+            document.getElementById('kpiTradeCount').innerText = tradeCount;
+            document.getElementById('harga-saat-ini').innerText = currentClose !== null ? `$${currentClose.toFixed(2)}` : 'N/A';
+            document.getElementById('prediksi-harga').innerText = priceTarget !== null ? `$${priceTarget.toFixed(2)}` : 'N/A';
+            document.getElementById('kpiPrecision').innerText = precision !== null ? `${(precision * 100).toFixed(2)}%` : 'N/A';
+            document.getElementById('kpiRecall').innerText = recall !== null ? `${(recall * 100).toFixed(2)}%` : 'N/A';
+            document.getElementById('kpiMAE').innerText = mae !== null ? `$${mae.toFixed(2)}` : 'N/A';
+            document.getElementById('kpiRMSE').innerText = rmse !== null ? `$${rmse.toFixed(2)}` : 'N/A';
+
+            if (targetGap !== null && targetGapPct !== null && currentClose !== null && priceTarget !== null) {
+              const gapPrefix = targetGap >= 0 ? '+' : '';
+              document.getElementById('selisih-target').innerText = `${gapPrefix}$${targetGap.toFixed(2)} (${targetGapPct.toFixed(2)}%)`;
+              document.getElementById('selisih-target').style.color = targetGap >= 0 ? 'var(--neonC)' : 'var(--danger)';
+            } else {
+              document.getElementById('selisih-target').innerText = 'N/A';
+              document.getElementById('selisih-target').style.color = 'inherit';
+            }
+            const sourceEl = document.getElementById('liveSource');
+            if (sourceEl) {
+              sourceEl.innerText = priceSource ? `(${String(priceSource).replace(/_/g, ' ').toUpperCase()})` : '';
+            }
+
+            const matrix = Array.isArray(data.metrics?.confusion_matrix) ? data.metrics.confusion_matrix : null;
+            const matrixBody = document.getElementById('confusionMatrixBody');
+            if (matrix && matrix.length === 2 && matrix[0].length === 2 && matrix[1].length === 2) {
+              matrixBody.innerHTML = `
+                <tr><td></td><td>Prediksi DOWN</td><td>Prediksi UP</td></tr>
+                <tr><td>Nyata DOWN</td><td>${matrix[0][0]}</td><td>${matrix[0][1]}</td></tr>
+                <tr><td>Nyata UP</td><td>${matrix[1][0]}</td><td>${matrix[1][1]}</td></tr>
+              `;
+            } else {
+              matrixBody.innerHTML = '<tr><td colspan="3" style="text-align:center; color: var(--muted);">Confusion matrix tidak tersedia.</td></tr>';
+            }
+
+            const signalElement = document.getElementById('sinyal-arah');
+            if (signalElement) {
+                if (signal === 'UP') {
+                    signalElement.style.color = 'var(--neonC)';
+                } else if (signal === 'DOWN') {
+                    signalElement.style.color = 'var(--danger)';
+                } else {
+                    signalElement.style.color = 'var(--warn)';
+                }
+            }
+
+            const tbody = document.getElementById('dataBody');
+            tbody.innerHTML = '';
+            const rows = Array.isArray(data.historis) ? [...data.historis].reverse().slice(0, 15) : [];
+            if (!rows.length) {
+              tbody.innerHTML = '<tr><td colspan="8" style="text-align:center; color: var(--muted);">Data historis tidak tersedia.</td></tr>';
+            } else {
+              rows.forEach(row => {
+                const tr = document.createElement('tr');
+                tr.innerHTML = `
+                    <td>${row.tanggal ?? '-'}</td>
+                    <td>${row.open !== undefined ? '$' + Number(row.open).toLocaleString() : '-'}</td>
+                    <td>${row.high !== undefined ? '$' + Number(row.high).toLocaleString() : '-'}</td>
+                    <td>${row.low !== undefined ? '$' + Number(row.low).toLocaleString() : '-'}</td>
+                    <td>${row.close !== undefined ? '$' + Number(row.close).toLocaleString() : '-'}</td>
+                    <td>${row.volume !== undefined ? (Number(row.volume) / 1e9).toFixed(2) + ' B' : '-'}</td>
+                    <td>${row.ma !== undefined ? '$' + Number(row.ma).toFixed(2) : '-'}</td>
+                    <td style="color: ${row.rsi > 70 ? '#ff4d6d' : row.rsi < 30 ? '#2dffb3' : 'inherit'}">${row.rsi !== undefined ? Number(row.rsi).toFixed(2) : '-'}</td>
+                `;
+                tbody.appendChild(tr);
+              });
+            }
+
+            const chartDataArray = Array.isArray(data.chart_data) ? data.chart_data : Array.isArray(data.prediction_history) ? data.prediction_history : [];
+            const listTanggal = chartDataArray.map(row => row.date || row.tanggal || '-');
+            const listAktual = chartDataArray.map(row => typeof row.actual === 'number' ? row.actual : typeof row.actual_close === 'number' ? row.actual_close : null);
+            const listPrediksi = chartDataArray.map(row => typeof row.predicted === 'number' ? row.predicted : typeof row.predicted_close === 'number' ? row.predicted_close : null);
+            if (listTanggal.length && listAktual.some(v => v !== null) && listPrediksi.some(v => v !== null)) {
+              predActualChart.updateOptions({ xaxis: { categories: listTanggal } });
+              predActualChart.updateSeries([
+                { name: 'Harga Aktual ($)', data: listAktual.map(v => v ?? null) },
+                { name: 'Prediksi LSTM USD ($)', data: listPrediksi.map(v => v ?? null) }
+              ]);
+            }
+
+            const trainLoss = Array.isArray(data.loss_history) ? data.loss_history : [];
+            const valLoss = Array.isArray(data.val_loss_history) ? data.val_loss_history : [];
+            const series = [];
+            if (trainLoss.length) series.push({ name: 'Train Loss', data: trainLoss });
+            if (valLoss.length) series.push({ name: 'Val Loss', data: valLoss });
+            if (series.length && lossChart) {
+              lossChart.updateSeries(series);
+              const epochCount = Math.max(trainLoss.length, valLoss.length);
+              lossChart.updateOptions({ xaxis: { categories: Array.from({ length: epochCount }, (_, idx) => 'Ep ' + (idx + 1)) } });
+            }
+            const kpiEpochsEl = document.getElementById('kpiEpochs');
+            if (kpiEpochsEl) kpiEpochsEl.innerText = Number.isFinite(Number(data.metrics?.training_epochs_run)) ? data.metrics.training_epochs_run : '80';
+
+            if (Array.isArray(data.historis) && candlestickSeries && typeof candlestickSeries.setData === 'function') {
+              const candleData = data.historis.map(row => ({
+                time: row.tanggal,
+                open: row.open,
+                high: row.high,
+                low: row.low,
+                close: row.close
+              }));
+              candlestickSeries.setData(candleData);
+              if (candleChart && typeof candleChart.timeScale === 'function') {
+                try { candleChart.timeScale().fitContent(); } catch (e) {}
+              }
+            }
+        }
+
+        function updateLiveClock() {
+            const now = new Date();
+            const clockEl = document.getElementById('live-clock');
+            if (clockEl) {
+                clockEl.innerText = now.toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit', second: '2-digit' }).replace(/:/g, '.');
+            }
+        }
+
+        async function loadApiData() {
+            const url = "http://127.0.0.1:8000/api/data";
+            try {
+                const response = await fetch(url, {
+                    method: 'GET',
+                    mode: 'cors',
+                    cache: 'no-store',
+                    headers: { 'Accept': 'application/json' }
+                });
+                if (!response.ok) throw new Error(`HTTP ${response.status}`);
+                const data = await response.json();
+                renderDataToUI(data);
+                document.getElementById('liveStatusPill').className = 'pill status-ok';
+                updateLiveClock();
+            } catch (err) {
+                console.error("Gagal sinkronisasi data API:", err);
+                document.getElementById('liveStatusPill').className = 'pill status-fail';
+            }
+        }
+
+        loadApiData();
+        setInterval(loadApiData, 5000);
+    });
+  </script>
+</body>
+</html>

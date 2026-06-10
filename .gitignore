@@ -1,0 +1,9 @@
+.venv/
+.venv-fixed/
+venv/
+__pycache__/
+*.pyc
+.yfinance-cache/
+
+.env
+*.log
